@@ -6,8 +6,6 @@
         "DATASET_CHUNKS": 5,
         "PHASE_PICK_ENSURED_CROP_RATIO": 1.0,
         "PHASE_ENSURING_MARGIN": 6.0,
-        "APPLY_RESAMPLING": true,
-        "RESAMPLE_EQ_RATIO": 0.1,
         "SINGLE_SPLIT_TEST_RATIO": 1
     },
     "DATASET_DIRECTORIES": {

@@ -140,10 +140,10 @@ Adjust paths of the datasets after downloading them to your system.
 After completing the download and setting adjustment procedures, proceed to the **reproducibility** folder inside the SeismicPurifier 
 directory.
 
-By using **training.ipynb** you can train all available of models on both datasets. At the initial phase of the training, datapreprocessing part may take a while(approximately couple of hours). However, it boost the training procedure significantly. On NVIDIA RTX3090 Ti, all training procedure(5-Fold, three models, whole of two datasets and for 20 epochs) takes approximately a day. 
+Run **training.py** to train the model; set the datasets and splits at the top of the script. At the initial phase of the training, datapreprocessing part may take a while(approximately couple of hours). However, it boost the training procedure significantly. On NVIDIA RTX3090 Ti, the full training procedure used in the paper (5-Fold, three models, whole of two datasets and for 20 epochs) took approximately a day. 
 
 ### Testing the models
-After the training the models, you can test different method performances by using kfold_tester(for obtaining unnormalized earthquake probabilities) and evaluator. **testing.ipynb** provides a template for the testing procedure. 
+After training, run **testing.py** to evaluate the model. It uses kfold_tester (for obtaining unnormalized earthquake probabilities) and evaluator, and writes the ROC AUC to a CSV file. 
 
 ## Experimenting with Custom Data.
 If your dataset is compatible with the structure of either INSTANCE or STEAD datasets, you can use all machinery under the folder **reproducibility**. Or, a different option could be converting your data

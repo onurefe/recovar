@@ -1,5 +1,4 @@
 import json
-import sys
 
 # Load the JSON data
 with open("settings.json", 'r') as file:
@@ -16,8 +15,6 @@ DATASET_CHUNKS = settings["CONFIG"]["DATASET_CHUNKS"]
 PHASE_PICK_ENSURED_CROP_RATIO = settings["CONFIG"]["PHASE_PICK_ENSURED_CROP_RATIO"]
 PHASE_ENSURING_MARGIN = settings["CONFIG"]["PHASE_ENSURING_MARGIN"]
 TEST_RATIO = settings["CONFIG"]["SINGLE_SPLIT_TEST_RATIO"]
-APPLY_RESAMPLING = settings["CONFIG"]["APPLY_RESAMPLING"]
-RESAMPLE_EQ_RATIO = settings["CONFIG"]["RESAMPLE_EQ_RATIO"]
 
 # Batch size. This is common for all models. Should be kept as is.
 WINDOW_SIZE = 30.

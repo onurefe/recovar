@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 import tensorflow as tf
-from recovar import BATCH_SIZE, ClassifierMultipleAutoencoder
+from recovar import BATCH_SIZE, earthquake_score
 from recovar.utils import demean, l2_normalize
 from kfold_trainer import KfoldTrainer
 from kfold_environment import KFoldEnvironment
@@ -17,10 +17,7 @@ class KfoldDynamicTrainer(KfoldTrainer):
         split,
         epochs,
         batch_multiplier=10,  
-        keep_top_batches=2,        
-        apply_resampling=False,
-        resampling_eq_ratio=0.5,
-        resample_while_keeping_total_waveforms_fixed=False,
+        keep_top_batches=2,
         learning_rate=1e-4,
         epsilon=1e-7,
         beta_1=0.99,
@@ -32,9 +29,6 @@ class KfoldDynamicTrainer(KfoldTrainer):
             dataset=dataset,
             split=split,
             epochs=epochs,
-            apply_resampling=apply_resampling,
-            resampling_eq_ratio=resampling_eq_ratio,
-            resample_while_keeping_total_waveforms_fixed=resample_while_keeping_total_waveforms_fixed,
             learning_rate=learning_rate,
             epsilon=epsilon,
             beta_1=beta_1,
@@ -45,12 +39,7 @@ class KfoldDynamicTrainer(KfoldTrainer):
         self.keep_top_batches = keep_top_batches
 
     def train(self):
-        kfold_env = KFoldEnvironment(
-            dataset=self.dataset,
-            apply_resampling=self.apply_resampling,
-            resample_eq_ratio=self.resampling_eq_ratio,
-            resample_while_keeping_total_waveforms_fixed=self.resample_while_keeping_total_waveforms_fixed
-        )
+        kfold_env = KFoldEnvironment(dataset=self.dataset)
 
         train_gen, validation_gen, _, _ = kfold_env.get_generators(self.split)
 
@@ -70,14 +59,12 @@ class KfoldDynamicTrainer(KfoldTrainer):
             epsilon=self.epsilon,
         )
 
-        classifier = ClassifierMultipleAutoencoder(model=model)
-
         history = {'loss': [], 'val_loss': []}
 
         for epoch in range(self.epochs):
 
             epoch_loss = self._train_one_epoch(
-                model, optimizer, train_gen, classifier, epoch
+                model, optimizer, train_gen, epoch
             )
             val_loss = self._validate(model, validation_gen)
 
@@ -93,7 +80,7 @@ class KfoldDynamicTrainer(KfoldTrainer):
 
         self._save_history(self.split, history)
 
-    def _train_one_epoch(self, model, optimizer, train_gen, classifier, epoch):
+    def _train_one_epoch(self, model, optimizer, train_gen, epoch):
         n_batches = len(train_gen)
         epoch_losses = []
 
@@ -119,7 +106,7 @@ class KfoldDynamicTrainer(KfoldTrainer):
             x_all = np.concatenate(x_batches, axis=0)
             y_all = np.concatenate(y_batches, axis=0)
 
-            scores = classifier(x_all, training=False)
+            scores = earthquake_score(model.aligned_representations(x_all))
 
             # Calculate exact number of samples to keep from float value
             n_keep = int(effective_keep_batches * BATCH_SIZE)
@@ -183,7 +170,7 @@ class KfoldDynamicTrainer(KfoldTrainer):
             x_all = np.concatenate(x_batches, axis=0)
             y_all = np.concatenate(y_batches, axis=0)
 
-            scores = classifier(x_all, training=False)
+            scores = earthquake_score(model.aligned_representations(x_all))
 
             n_keep = int(effective_keep_batches * BATCH_SIZE * remaining_batches / self.batch_multiplier)
             n_keep = max(1, n_keep) 

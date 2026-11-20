@@ -12,8 +12,6 @@ from config import (
     SUBSAMPLING_FACTOR,
     PHASE_PICK_ENSURED_CROP_RATIO,
     PHASE_ENSURING_MARGIN,
-    APPLY_RESAMPLING,
-    RESAMPLE_EQ_RATIO
 )
 from directory import (
     STEAD_WAVEFORMS_HDF5_PATH,
@@ -112,9 +110,6 @@ class KFoldEnvironment:
         sampling_freq=SAMPLING_FREQ,
         train_val_ratio=TRAIN_VALIDATION_SPLIT,
         test_ratio= TEST_RATIO,
-        apply_resampling=APPLY_RESAMPLING,
-        resample_while_keeping_total_waveforms_fixed=False,
-        resample_eq_ratio=RESAMPLE_EQ_RATIO,
         freqmin=FREQMIN,
         freqmax=FREQMAX,
     ):
@@ -132,9 +127,6 @@ class KFoldEnvironment:
         self.train_val_ratio = train_val_ratio
         self.freqmin = freqmin
         self.freqmax = freqmax
-        self.resample_while_keeping_total_waveforms_fixed = resample_while_keeping_total_waveforms_fixed
-        self.apply_resampling = apply_resampling
-        self.resample_eq_ratio = resample_eq_ratio
         self.n_chunks = n_chunks
         self.test_ratio = test_ratio
         self._batch_size = batch_size
@@ -183,9 +175,6 @@ class KFoldEnvironment:
         # Split the dataset into chunks.
         chunk_metadata_list = self._split_dataset_to_chunks(metadata, "source_id")
 
-        if self.apply_resampling:
-            chunk_metadata_list = self._resample(chunk_metadata_list)
-
         # Subsample the chunks.
         chunk_metadata_list = self._subsample_chunk_metadata(chunk_metadata_list)
 
@@ -209,19 +198,12 @@ class KFoldEnvironment:
         # Saves the chunk dataframes.
         makedirs(join(self.preprocessed_dataset_directory, self.dataset), exist_ok=True)
         identifier = self.dataset
-        if self.apply_resampling:
-            metadata_path = join(
-                self.preprocessed_dataset_directory, 
-                self.dataset, 
-                f"{identifier}_resampled_eq{int(100 * self.resample_eq_ratio)}_subsampled_{int(100 * self.subsampling_factor)}percent.csv"
-            )
-        else:
-            metadata_path = join(
-                self.preprocessed_dataset_directory, 
-                self.dataset, 
-                f"{identifier}_subsampled_{int(100 * self.subsampling_factor)}percent.csv"
-            )
-            
+        metadata_path = join(
+            self.preprocessed_dataset_directory,
+            self.dataset,
+            f"{identifier}_subsampled_{int(100 * self.subsampling_factor)}percent.csv"
+        )
+
         if not exists(metadata_path):
             pd.concat(chunk_metadata_list).to_csv(metadata_path)
 
@@ -298,38 +280,6 @@ class KFoldEnvironment:
         test_metadata = self.get_chunklist_metadata(self.test_splits[split])
 
         return train_metadata, validation_metadata, test_metadata
-
-    def get_batch_metadata(self, split, operation, batch_idx):
-        """
-        Returns the metadata of a batch.
-
-        Parameters
-        ----------
-        split : int
-            The split index.
-        operation : str
-            The operation. It can be either "train", "validation" or "test".
-        batch_idx : int
-            The batch index.
-
-        Returns
-        -------
-        df : pandas.DataFrame
-            Metadata of the batch.
-        """
-        if operation == "train":
-            split_chunks = self.train_splits[split]
-        elif operation == "validation":
-            split_chunks = self.validation_splits[split]
-        elif operation == "test":
-            split_chunks = self.test_splits[split]
-
-        datagen = self._get_datagen(split_chunks)
-
-        chunk_idx, batch_offset = datagen.get_chunk_idx_and_batch_offset(batch_idx)
-        return self.chunk_metadata_list[chunk_idx].iloc[
-            batch_offset * self.batch_size : (batch_offset + 1) * self.batch_size
-        ]
 
     def get_chunklist_metadata(self, chunks):
         """
@@ -549,17 +499,11 @@ class KFoldEnvironment:
 
         # Creates the path of the preprocessed dataset.
         identifier = self.dataset
-        if self.apply_resampling:
-            processed_hdf5_path = join(
-                processed_hdf5_dir,
-                f"{identifier}_resampled_eq{int(100 * self.resample_eq_ratio)}_subsampled_{int(100 * self.subsampling_factor)}percent.hdf5"
-            )
-        else:
-            processed_hdf5_path = join(
-                processed_hdf5_dir,
-                f"{identifier}_subsampled_{int(100 * self.subsampling_factor)}percent.hdf5"
-            )
-        
+        processed_hdf5_path = join(
+            processed_hdf5_dir,
+            f"{identifier}_subsampled_{int(100 * self.subsampling_factor)}percent.hdf5"
+        )
+
         # Creates preprocessed dataset if not exists. Otherwise, loads it.
         datagen = DataGenerator(
             processed_hdf5_path=processed_hdf5_path,
@@ -631,32 +575,6 @@ class KFoldEnvironment:
 
         return subsampled_chunk_metadata_list
 
-    def _resample(self, chunk_metadata_list):
-        """
-        Resamples the chunk dataframes to achieve desired earthquake/noise ratio.
-        """
-        resampled_chunk_metadata_list = []
-
-        for chunk_metadata in chunk_metadata_list:
-            eq_chunk_metadata = chunk_metadata[chunk_metadata.label == "eq"]
-            no_chunk_metadata = chunk_metadata[chunk_metadata.label == "no"]
-            
-            num_eqs = len(eq_chunk_metadata)
-            num_nos = len(no_chunk_metadata)
-            total_samples = num_eqs + num_nos
-            
-            target_num_eqs = int(total_samples * self.resample_eq_ratio)
-            target_num_nos = total_samples - target_num_eqs
-            
-            #Resample with replacement (replace=True allows oversampling) meaning same waveform can be sampled more than once
-            eq_resampled = eq_chunk_metadata.sample(n=target_num_eqs, replace=True, random_state=0)
-            no_resampled = no_chunk_metadata.sample(n=target_num_nos, replace=True, random_state=0)
-            
-            resampled_metadata = pd.concat([eq_resampled, no_resampled], axis=0)
-            resampled_chunk_metadata_list.append(resampled_metadata)
-
-        return resampled_chunk_metadata_list
-    
     def _assign_chunk_idx(self, metadata, chunk_idx):
         """
         Args:

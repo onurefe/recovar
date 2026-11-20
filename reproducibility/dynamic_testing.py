@@ -1,5 +1,4 @@
 from recovar import RepresentationLearningMultipleAutoencoder
-from recovar import ClassifierMultipleAutoencoder
 from kfold_tester import KFoldTester
 from evaluator import Evaluator, CropOffsetFilter
 from sklearn.metrics import auc
@@ -8,7 +7,6 @@ import seaborn as sns
 import matplotlib.pyplot as plt
 
 REPRESENTATION_LEARNING_MODEL_CLASS = RepresentationLearningMultipleAutoencoder
-CLASSIFIER_MODEL_CLASS = ClassifierMultipleAutoencoder
 
 SPLIT = 0
 rows = []
@@ -19,13 +17,11 @@ def _eval_cross_testing(train_dataset, test_dataset, df_path):
 
     evaluator = Evaluator(exp_name = f"MERGED_dynamic",
                           representation_learning_model_class=REPRESENTATION_LEARNING_MODEL_CLASS,
-                          classifier_model_class = CLASSIFIER_MODEL_CLASS,
                           train_dataset = train_dataset,
                           test_dataset = test_dataset,
                           filters = filters,
                           split = SPLIT,
-                          report_best_val_score_epoch=True,
-                          method_params={})
+                          report_best_val_score_epoch=True)
 
     roc_vectors = evaluator.get_roc_vectors()
     roc_auc = auc(roc_vectors[0]["fpr"], roc_vectors[0]["tpr"])
@@ -41,13 +37,11 @@ def _plot_roc(train_dataset, test_dataset):
     filters = [CropOffsetFilter()]
     evaluator = Evaluator(exp_name = f"MERGED_dynamic",
                             representation_learning_model_class=REPRESENTATION_LEARNING_MODEL_CLASS,
-                            classifier_model_class = CLASSIFIER_MODEL_CLASS,
                             train_dataset = train_dataset,
                             test_dataset = test_dataset,
                             filters = filters,
                             split = SPLIT,
-                            report_best_val_score_epoch=True,
-                            method_params={})
+                            report_best_val_score_epoch=True)
 
     roc_vectors = evaluator.get_roc_vectors()
     roc_auc = auc(roc_vectors[0]["fpr"], roc_vectors[0]["tpr"])

@@ -7,13 +7,12 @@ from sklearn.metrics import (
 from kfold_tester import KFoldTester
 from directory import *
 from config import SAMPLING_FREQ, PHASE_ENSURING_MARGIN, WINDOW_SIZE
-from obspy import UTCDateTime
 
 class TracesFilter:
     def __init__(self):
         pass
 
-    def apply(self, df_traces, dataset):
+    def apply(self, df_traces):
         return df_traces
 
     def _merge_eq_and_noise_traces(self, df_eq_traces, df_no_traces):
@@ -25,62 +24,6 @@ class TracesFilter:
         df_no_traces = df_traces[df_traces.label == "no"]
 
         return df_eq_traces, df_no_traces
-
-
-class SNRFilter(TracesFilter):
-    def __init__(self, snr_min=-np.inf, snr_max=np.inf):
-        self.snr_min = snr_min
-        self.snr_max = snr_max
-
-    def apply(self, df_traces, dataset):
-        _df_traces = df_traces.copy()
-        df_eq_traces, df_no_traces = self._split_eq_and_noise_traces(_df_traces)
-
-        if dataset == "stead":
-            df_eq_traces = self._parse_stead_metadata_enz_snrs(df_eq_traces)
-
-        df_eq_traces["trace_snr"] = self._trace_snr(df_eq_traces)
-        df_eq_traces = self._filter_eq_traces(df_eq_traces)
-
-        return self._merge_eq_and_noise_traces(df_eq_traces, df_no_traces)
-
-    def _filter_eq_traces(self, df_eq_traces):
-        return df_eq_traces[
-            (self.snr_min < df_eq_traces["trace_snr"])
-            & (df_eq_traces["trace_snr"] < self.snr_max)
-        ]
-
-    @staticmethod
-    def _trace_snr(df_eq_traces):
-        return 10 * np.log10(
-            np.power(10, (df_eq_traces["trace_E_snr_db"].values / 10))
-            + np.power(10, (df_eq_traces["trace_N_snr_db"].values / 10))
-            + np.power(10, (df_eq_traces["trace_Z_snr_db"].values / 10))
-        )
-
-    @staticmethod
-    def _parse_stead_metadata_enz_snrs(df_eq_traces):
-        _df_eq_traces = df_eq_traces.copy()
-
-        _df_eq_traces["snr_db"] = _df_eq_traces["snr_db"].apply(
-            lambda x: SNRFilter._parse_stead_snr(x)
-        )
-        snr_db_list = np.array(_df_eq_traces["snr_db"].values.tolist())
-
-        _df_eq_traces["trace_E_snr_db"] = snr_db_list[:, 0]
-        _df_eq_traces["trace_N_snr_db"] = snr_db_list[:, 1]
-        _df_eq_traces["trace_Z_snr_db"] = snr_db_list[:, 2]
-
-        return _df_eq_traces
-
-    @staticmethod
-    def _parse_stead_snr(printedlist):
-        printedlist = printedlist.replace("[", "")
-        printedlist = printedlist.replace("]", "")
-        printedlist = printedlist.split(" ")
-        slicer = np.array([x.replace(" ", "") != "" for x in printedlist])
-
-        return [float(x) for x in np.array(printedlist)[slicer]]
 
 
 class CropOffsetFilter(TracesFilter):
@@ -130,17 +73,12 @@ class Evaluator:
         self,
         exp_name,
         representation_learning_model_class,
-        classifier_model_class,
         train_dataset,
         test_dataset,
         filters,
         split,
-        method_params,
         epochs=None,
         report_best_val_score_epoch=False,
-        apply_resampling=False,
-        resample_while_keeping_total_waveforms_fixed=False,
-        resample_eq_ratio=0.5
     ):
         self.exp_name = exp_name
         self.train_dataset = train_dataset
@@ -148,21 +86,13 @@ class Evaluator:
         self.filters = filters
         self.epochs = epochs
         self.split = split
-        self.apply_resampling = apply_resampling
-        self.resample_eq_ratio = resample_eq_ratio
-        self.method_params = method_params
-        self.resample_while_keeping_total_waveforms_fixed=resample_while_keeping_total_waveforms_fixed
         self.report_best_val_score_epoch = report_best_val_score_epoch
         self.representation_learning_model_name = representation_learning_model_class().name
-        self.classifier_model_name = classifier_model_class().name
 
         if self.report_best_val_score_epoch:
             self.epochs = [self._get_best_val_score_epoch()]
             
-        self._add_tester(
-            representation_learning_model_class=representation_learning_model_class,
-            classifier_model_class=classifier_model_class,
-        )
+        self._add_tester(representation_learning_model_class)
 
     def get_roc_vectors(
         self,
@@ -202,8 +132,6 @@ class Evaluator:
         _metadata = _metadata.sample(frac=1)
         return _metadata
 
-    def _read_history_file(self):
-        return pd.read_csv(self._get_)
     def _read_meta_file(self):
         return pd.read_csv(self._get_meta_file_path())
 
@@ -216,19 +144,14 @@ class Evaluator:
         epoch = df["val_loss"].idxmin()
         return epoch
 
-    def _add_tester(self, representation_learning_model_class, classifier_model_class):
+    def _add_tester(self, representation_learning_model_class):
         self.tester = KFoldTester(
             self.exp_name,
             representation_learning_model_class=representation_learning_model_class,
-            classifier_model_class=classifier_model_class,
             train_dataset=self.train_dataset,
             test_dataset=self.test_dataset,
             split=self.split,
             epochs=self.epochs,
-            resample_while_keeping_total_waveforms_fixed=self.resample_while_keeping_total_waveforms_fixed,
-            method_params=self.method_params,
-            apply_resampling=self.apply_resampling,
-            resample_eq_ratio=self.resample_eq_ratio
         )
 
     def _are_results_present(self):
@@ -257,7 +180,6 @@ class Evaluator:
         score_file_path = get_exp_results_score_file_path(
             self.exp_name,
             self.representation_learning_model_name,
-            self.classifier_model_name,
             self.train_dataset,
             self.test_dataset,
             self.split,
@@ -270,7 +192,6 @@ class Evaluator:
         meta_file_path = get_exp_results_meta_file_path(
             self.exp_name,
             self.representation_learning_model_name,
-            self.classifier_model_name,
             self.train_dataset,
             self.test_dataset,
             self.split,

@@ -24,7 +24,6 @@ TRAINED_MODELS_DIR = settings["TRAINED_MODELS_DIR"]
 def get_exp_results_dir(
     exp_name,
     representation_learning_model_name,
-    classification_model_name,
     train_dataset,
     test_dataset,
     split,
@@ -33,7 +32,6 @@ def get_exp_results_dir(
         RESULTS_DIR,
         exp_name,
         representation_learning_model_name,
-        classification_model_name,
         "training_" + train_dataset,
         "testing_" + test_dataset,
         "split" + str(split),
@@ -43,7 +41,6 @@ def get_exp_results_dir(
 def get_exp_results_meta_file_path(
     exp_name,
     representation_learning_model_name,
-    classification_model_name,
     train_dataset,
     test_dataset,
     split,
@@ -51,7 +48,6 @@ def get_exp_results_meta_file_path(
     output_dir = get_exp_results_dir(
         exp_name,
         representation_learning_model_name,
-        classification_model_name,
         train_dataset,
         test_dataset,
         split,
@@ -63,7 +59,6 @@ def get_exp_results_meta_file_path(
 def get_exp_results_score_file_path(
     exp_name,
     representation_learning_model_name,
-    classification_model_name,
     train_dataset,
     test_dataset,
     split,
@@ -72,7 +67,6 @@ def get_exp_results_score_file_path(
     output_dir = get_exp_results_dir(
         exp_name,
         representation_learning_model_name,
-        classification_model_name,
         train_dataset,
         test_dataset,
         split
