@@ -87,7 +87,7 @@
     "PREPARE_STATIONS": {
         "CATALOG_CSV": "/home/boxx/Public/earthquake_model_evaluations/data/SilivriPaper_2019-09-01__2019-11-30/processed_catalogs/kara74a_phase_picks.csv",
         "WAVEFORMS_DIR": "/home/boxx/Public/earthquake_model_evaluations/data/SilivriPaper_2019-09-01__2019-11-30/prepared_waveforms/day_by_day",
-        "OUTPUT_DIR": "output",
+        "OUTPUT_DIR": "/mnt/data_a/ege/RECOVAR_SILIVRI2019/output",
         "STATIONS": [
             "SLVT"
         ],
@@ -98,7 +98,7 @@
     },
     "MERGE_STATIONS": {
         "NAME": "SILIVRI2019",
-        "OUTPUT_DIR": "/home/ege/recovar/benchmarks/output",
+        "OUTPUT_DIR": "/mnt/data_a/ege/RECOVAR_SILIVRI2019/output",
         "DATASETS": [
             "BGKT_fixed",
             "ERIK_fixed",

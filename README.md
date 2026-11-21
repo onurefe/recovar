@@ -150,7 +150,7 @@ python -m data_preparation.prepare_stations   # one dataset per station, setting
 python -m data_preparation.merge_stations     # one merged dataset, settings under MERGE_STATIONS
 ```
 
-   - **PREPARE_STATIONS**: the phase pick catalog (`CATALOG_CSV`), the folder with one subfolder of MSEED files per station (`WAVEFORMS_DIR`), where to write the datasets (`OUTPUT_DIR`), which stations (`STATIONS`), and the window length in seconds, sampling rate and bandpass corners (`WINDOW_LENGTH`, `SAMPLING_RATE`, `FREQMIN`, `FREQMAX`).
+   - **PREPARE_STATIONS**: the phase pick catalog (`CATALOG_CSV`), the folder with one subfolder of MSEED files per station (`WAVEFORMS_DIR`), where to write the datasets (`OUTPUT_DIR`; the script stops if a station's dataset is already there), which stations (`STATIONS`), and the window length in seconds, sampling rate and bandpass corners (`WINDOW_LENGTH`, `SAMPLING_RATE`, `FREQMIN`, `FREQMAX`).
    - **MERGE_STATIONS**: the CUSTOM_DATASETS entries to merge (`DATASETS`), the merged dataset's name (`NAME`) and where to write it (`OUTPUT_DIR`). The merged dataset is registered under CUSTOM_DATASETS.
 
 For other types of data, it's possible to feed numpy arrays directly for training. **experiment_scripts/model_train.ipynb** provides example for this case. You can also test your data as well. Please 
