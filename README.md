@@ -22,9 +22,9 @@
     - [Using conda (With GPU)](#using-conda-with-gpu)
     - [Direct installation (Without GPU)](#direct-installation-without-gpu)
     - [Direct installation (With GPU)](#direct-installation-with-gpu)
+  - [Repository layout](#repository-layout)
   - [Reproducing the Results](#reproducing-the-results)
-   - [Training the models](#training-the-models)
-   - [Testing the models](#testing-the-models)
+   - [Training and testing](#training-and-testing)
   - [Experimenting with Custom Data](#experimenting-with-custom-data)
   - [License](#license)
   - [Contact](#contact)
@@ -92,65 +92,69 @@
    python setup.py install
    ```
 
+## Repository layout
+   - **recovar/**: the model and the earthquake score.
+   - **train_test_environment/**: datasets, folds and preprocessing, training, evaluation, and the runner used by the experiment scripts.
+   - **data_preparation/**: building STEAD-format datasets from continuous data and merging datasets, with the scripts that run them on the stations set in settings.json (**prepare_stations.py**, **merge_stations.py**).
+   - **experiment_scripts/**: the experiment scripts (**paper_experiments.py**, **silivri_experiments.py**) and the quick start notebooks (**model_train.ipynb**, **model_test.ipynb**).
+   - **models/**, **data/**: the pretrained model and a small numpy dataset used by the notebooks.
+   - **settings.json**: paths on your machine, and the settings of the data preparation scripts.
+
 ## Reproducing the Results
 ### Downloading dataset
 In order to reproduce the results given in the paper, first you need to download stead and instance datasets. Visit [STEAD](https://github.com/smousavi05/STEAD) and [INSTANCE](http://repo.pi.ingv.it/instance) for downloading instructions.
 
-### Adjusting paths, and settings
-After downloading the dataset, we need to configure **settings.json** file in the SeismicPurifier/reproducibility folder. 
-This file provides path variables and there are multiple experimentation options which you may consider adjusting for different purposes. 
+### Adjusting paths
+After downloading the datasets, set the paths in **settings.json** at the top of the repository. Besides paths on your machine, it holds the settings of the data preparation scripts (see [Experimenting with Custom Data](#experimenting-with-custom-data)); every training setting is in **train_test_environment/config.py**.
 
-#### Configurable parameters
-For reproducing the current results, keep these values as they are.
-   - **CONFIG**
-      - **SUBSAMPLING_FACTOR**: Default value 1.0. Change this factor if you want to use less data for training, testing and validation.
-
-      - **TRAIN_VALIDATION_SPLIT**: Default value 0.75. The ratio of training set size to the validation set size.
-
-      - **KFOLD_SPLITS**: Default value 5. Dataset is split into equal parts for obtaining statistics about the performance of the model. This parameter controls the number of splits.
-
-      - **DATASET_CHUNKS**: Default value 20. We split the dataset into chunk of smaller portions before using kfold validation which boosts the training performance.
-
-      - **PHASE_PICK_ENSURED_CROP_RATIO**: Default value 0.666666. During the training period, if the dataset window size is longer than 30s, we crop the waveform randomly. However, this crop may or may not include the P arrival event. This ratio narrows down the selection of crop window positions such that phase arrival event is ensured to be included for %66(for the default value) of the waveform samples.
-
-      - **PHASE_ENSURING_MARGIN**: Marging of the definition of including the P arrival event. 
-
-#### Directories
-Adjust paths of the datasets after downloading them to your system.
    - **DATASET_DIRECTORIES**
-      - **STEAD_WAVEFORMS_HDF5_PATH**: Path to the STEAD dataset's waveforms stored in HDF5 format. Ensure this path points to the correct location of your STEAD waveforms file.
+      - **STEAD_WAVEFORMS_HDF5_PATH**, **STEAD_METADATA_CSV_PATH**: STEAD waveforms (HDF5) and metadata (CSV).
+      - **INSTANCE_EQ_WAVEFORMS_HDF5_PATH**, **INSTANCE_EQ_METADATA_CSV_PATH**: INSTANCE earthquake waveforms and metadata.
+      - **INSTANCE_NOISE_WAVEFORMS_HDF5_PATH**, **INSTANCE_NOISE_METADATA_CSV_PATH**: INSTANCE noise waveforms and metadata.
+   - **CUSTOM_DATASETS**: Additional datasets in STEAD format, each with a `metadata` CSV and a `waveforms` HDF5 path. Use the entry's name as the dataset name in a run.
+   - **PREPROCESSED_DATASET_DIRECTORY**: Where preprocessed caches are stored.
+   - **TRAINED_MODELS_DIR**: Where trained weights and loss histories are stored.
+   - **RESULTS_DIR**: Where test scores and AUCs are stored.
 
-      - **STEAD_METADATA_CSV_PATH**: Path to the STEAD dataset's metadata stored in CSV format. This file contains essential metadata associated with the STEAD waveforms.
-      
-      - **INSTANCE_NOISE_WAVEFORMS_HDF5_PATH**: Path to the INSTANCE dataset's noise waveforms stored in HDF5 format. Ensure this path points to the correct location of your INSTANCE noise waveforms file.
+### Settings
+**train_test_environment/config.py** defines a run:
+   - **RunConfig**: the training dataset, the number of epochs, and the sample selection (`batch_multiplier` and `keep_top_batches`; 1 and 1 is standard training on every sample).
+   - **DataConfig**: preprocessing (sampling rate, bandpass, model window, crop settings, subsampling, chunks, batch size, seed) and fold assignment (number of folds, train/validation ratio).
+   - **OptimizerConfig**: Adam parameters.
 
-      - **INSTANCE_EQ_WAVEFORMS_HDF5_PATH**: Path to the INSTANCE dataset's earthquake waveforms stored in HDF5 format. Ensure this path points to the correct location of your INSTANCE earthquake waveforms file.
+The defaults follow the settings used in the most recent experiments (5 chunks, every earthquake window guaranteed to contain a pick). The paper's experiments used `DataConfig(n_chunks=20, phase_ensured_crop_ratio=0.666666)`, as in **experiment_scripts/paper_experiments.py**.
 
-      - **INSTANCE_NOISE_METADATA_CSV_PATH**: Path to the INSTANCE dataset's noise metadata stored in CSV format. This file contains essential metadata associated with the INSTANCE noise waveforms.
+### Training and testing
+Each experiment is a script in the **experiment_scripts** folder that lists its runs, folds and test datasets. **paper_experiments.py** trains 5 folds on STEAD and on INSTANCE and tests each on both datasets. Run the scripts as modules from the top of the repository:
 
-      - **INSTANCE_EQ_METADATA_CSV_PATH**: Path to the INSTANCE dataset's earthquake metadata stored in CSV format. This file contains essential metadata associated with the INSTANCE earthquake waveforms.
-    
-   - **PREPROCESSED_DATASET_DIRECTORY**: Directory where preprocessed datasets will be stored. Ensure this directory exists or the application has permissions to create it.
+```bash
+python -m experiment_scripts.paper_experiments            # train, then evaluate
+python -m experiment_scripts.paper_experiments train
+python -m experiment_scripts.paper_experiments evaluate
+```
 
-   - **TRAINED_MODELS_DIR**: Directory to store trained machine learning models. Ensure this directory exists or the application has permissions to create it.
-    
-   - **RESULTS_DIR**: Directory to store the classification results. 
+For a new experiment, copy one of the experiment scripts and change its lists.
 
-### Training the models
-After completing the download and setting adjustment procedures, proceed to the **reproducibility** folder inside the SeismicPurifier 
-directory.
+Each run's outputs are stored under a folder named after its settings (dataset, procedure, epochs and a hash of the full configuration), next to a `config.json` describing it. Already trained folds and existing test scores are skipped, so an experiment script can be rerun after adding runs. Evaluation uses the epoch with the lowest validation loss and writes the ROC AUC of every fold and test dataset to `RESULTS_DIR/<run name>/auc.csv`.
 
-Run **training.py** to train the model; set the datasets and splits at the top of the script. At the initial phase of the training, datapreprocessing part may take a while(approximately couple of hours). However, it boost the training procedure significantly. On NVIDIA RTX3090 Ti, the full training procedure used in the paper (5-Fold, three models, whole of two datasets and for 20 epochs) took approximately a day. 
-
-### Testing the models
-After training, run **testing.py** to evaluate the model. It uses kfold_tester (for obtaining unnormalized earthquake probabilities) and evaluator, and writes the ROC AUC to a CSV file. 
+The first run on a dataset builds its preprocessed cache, which may take a couple of hours but speeds up training significantly. The cache is named after its preprocessing settings, so changing them builds a new one. On NVIDIA RTX3090 Ti, the full training procedure used in the paper (5-Fold, three models, whole of two datasets and for 20 epochs) took approximately a day.
 
 ## Experimenting with Custom Data.
-If your dataset is compatible with the structure of either INSTANCE or STEAD datasets, you can use all machinery under the folder **reproducibility**. Or, a different option could be converting your data
+If your dataset is compatible with the structure of either INSTANCE or STEAD datasets, you can use all machinery under the folder **train_test_environment**. Or, a different option could be converting your data
 into STEAD dataset format by using [QuakeLabeler](https://maihao14.github.io/QuakeLabeler/) or [SeisBench](https://github.com/seisbench/seisbench).
 
-For other types of data, it's possible to feed numpy arrays directly for training. **SeismicPurifier/model_train.ipynb** provides example for this case. You can also test your data as well. Please 
-check **SeismicPurifier/model_test.ipynb**. For training and testing, pretrained models are stored in **SeismicPurifier/models** folder. Besides, **SeismicPurifier/data** involves small dataset
+The **data_preparation** folder builds STEAD-format datasets from continuous MSEED data and a phase pick catalog (`ContinuousDataPreprocessor`), and merges several such datasets into one (`merge_datasets`). Its scripts run them with the settings in settings.json, which hold the SILIVRI 2019 settings:
+
+```bash
+python -m data_preparation.prepare_stations   # one dataset per station, settings under PREPARE_STATIONS
+python -m data_preparation.merge_stations     # one merged dataset, settings under MERGE_STATIONS
+```
+
+   - **PREPARE_STATIONS**: the phase pick catalog (`CATALOG_CSV`), the folder with one subfolder of MSEED files per station (`WAVEFORMS_DIR`), where to write the datasets (`OUTPUT_DIR`), which stations (`STATIONS`), and the window length in seconds, sampling rate and bandpass corners (`WINDOW_LENGTH`, `SAMPLING_RATE`, `FREQMIN`, `FREQMAX`).
+   - **MERGE_STATIONS**: the CUSTOM_DATASETS entries to merge (`DATASETS`), the merged dataset's name (`NAME`) and where to write it (`OUTPUT_DIR`). The merged dataset is registered under CUSTOM_DATASETS.
+
+For other types of data, it's possible to feed numpy arrays directly for training. **experiment_scripts/model_train.ipynb** provides example for this case. You can also test your data as well. Please 
+check **experiment_scripts/model_test.ipynb**. For training and testing, pretrained models are stored in **models** folder. Besides, **data** involves small dataset
 for experimenting. 
 
 ## License

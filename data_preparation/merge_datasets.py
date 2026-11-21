@@ -1,10 +1,14 @@
 import h5py
 import pandas as pd
 import numpy as np
-import json
 from pathlib import Path
 
-def merge_datasets(dataset_configs, output_name, output_dir="/home/ege/recovar/benchmarks/output"):
+def merge_datasets(dataset_configs, output_name, output_dir):
+    """
+    Merges STEAD-format datasets into one. dataset_configs is a list of dicts with keys
+    name, metadata_path and waveforms_path. Trace names get a "_from_<name>" suffix so
+    they stay unique. Returns the paths of the merged metadata CSV and waveforms HDF5.
+    """
     output_dir = Path(output_dir)
     output_dir.mkdir(exist_ok=True)
     output_metadata_path = output_dir / f"{output_name}_metadata.csv"
@@ -54,39 +58,3 @@ def merge_datasets(dataset_configs, output_name, output_dir="/home/ege/recovar/b
     print(f"  Total samples: {len(merged_metadata)}")
     
     return str(output_metadata_path), str(output_waveforms_path)
-
-def merge_all_custom_datasets(output_name):
-    with open('/home/ege/recovar/reproducibility/settings.json', 'r') as f:
-        settings = json.load(f)
-    
-    dataset_configs = []
-    for name, config in settings['CUSTOM_DATASETS'].items():
-        dataset_configs.append({
-            'name': name,
-            'metadata_path': config['metadata'],
-            'waveforms_path': config['waveforms']
-        })
-    
-    return merge_datasets(dataset_configs, output_name)
-
-if __name__ == "__main__":
-    output_name = "SILIVRI2019"
-    
-    print("Available datasets:")
-    with open('/home/ege/recovar/reproducibility/settings.json', 'r') as f:
-        settings = json.load(f)
-    
-    dataset_names = list(settings['CUSTOM_DATASETS'].keys())
-    for name in dataset_names:
-        print(f"  - {name}")
-    
-    print(f"\nMerging all datasets into: {output_name}")
-    metadata_path, waveforms_path = merge_all_custom_datasets(output_name)
-    
-    settings['CUSTOM_DATASETS'][output_name] = {
-        'metadata': metadata_path,
-        'waveforms': waveforms_path
-    }
-    
-    with open('/home/ege/recovar/reproducibility/settings.json', 'w') as f:
-        json.dump(settings, f, indent=4)

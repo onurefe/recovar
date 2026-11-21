@@ -5,6 +5,7 @@ import h5py
 import pandas as pd
 import os
 from scipy.signal import detrend
+
 class ContinuousDataPreprocessor:
     """
     Preprocesses continuous MSEED data into HDF5 format compatible with KFold framework.

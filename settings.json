@@ -1,13 +1,4 @@
 {
-    "CONFIG": {
-        "SUBSAMPLING_FACTOR": 1.0,
-        "TRAIN_VALIDATION_SPLIT": 0.75,
-        "KFOLD_SPLITS": 5,
-        "DATASET_CHUNKS": 5,
-        "PHASE_PICK_ENSURED_CROP_RATIO": 1.0,
-        "PHASE_ENSURING_MARGIN": 6.0,
-        "SINGLE_SPLIT_TEST_RATIO": 1
-    },
     "DATASET_DIRECTORIES": {
         "STEAD_WAVEFORMS_HDF5_PATH": "/home/boxx/Public/earthquake_model_evaluations/data/Stead/full/waveforms/test.hdf5",
         "STEAD_METADATA_CSV_PATH": "/home/boxx/Public/earthquake_model_evaluations/data/Stead/full/waveforms/test.csv",
@@ -92,5 +83,40 @@
     },
     "PREPROCESSED_DATASET_DIRECTORY": "/mnt/data_a/ege/recovar_data_preprocessed",
     "TRAINED_MODELS_DIR": "/mnt/data_a/ege/recovar_models",
-    "RESULTS_DIR": "/home/ege/recovar_results"
+    "RESULTS_DIR": "/home/ege/recovar_results",
+    "PREPARE_STATIONS": {
+        "CATALOG_CSV": "/home/boxx/Public/earthquake_model_evaluations/data/SilivriPaper_2019-09-01__2019-11-30/processed_catalogs/kara74a_phase_picks.csv",
+        "WAVEFORMS_DIR": "/home/boxx/Public/earthquake_model_evaluations/data/SilivriPaper_2019-09-01__2019-11-30/prepared_waveforms/day_by_day",
+        "OUTPUT_DIR": "output",
+        "STATIONS": [
+            "SLVT"
+        ],
+        "WINDOW_LENGTH": 60,
+        "SAMPLING_RATE": 100,
+        "FREQMIN": 1,
+        "FREQMAX": 20
+    },
+    "MERGE_STATIONS": {
+        "NAME": "SILIVRI2019",
+        "OUTPUT_DIR": "/home/ege/recovar/benchmarks/output",
+        "DATASETS": [
+            "BGKT_fixed",
+            "ERIK_fixed",
+            "SLVT_fixed",
+            "CTKS_fixed",
+            "GELI_fixed",
+            "GONE_fixed",
+            "ISK_fixed",
+            "IZI_fixed",
+            "KCTX_fixed",
+            "KLYT_fixed",
+            "MDNY_fixed",
+            "MRMT_fixed",
+            "ORLT_fixed",
+            "OSMT_fixed",
+            "TKR_fixed",
+            "UKOP_fixed",
+            "YLV_fixed"
+        ]
+    }
 }

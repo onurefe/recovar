@@ -169,5 +169,3 @@ cython_debug/
 
 # Generated outputs (figures, evaluation results)
 *.png
-reproducibility/plots/
-reproducibility/results/

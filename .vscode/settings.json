@@ -7,7 +7,8 @@
           "request": "launch",
           "program": "${file}",
           "console": "integratedTerminal",
-          "cwd": "${workspaceFolder}/reproducibility"
+          "cwd": "${workspaceFolder}",
+          "env": {"PYTHONPATH": "${workspaceFolder}"}
       }
   ]
 }

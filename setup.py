@@ -15,7 +15,7 @@ setup(
     long_description=long_description,
     long_description_content_type='text/markdown',
     url='git@github.com:onurefe/recovar.git',
-    packages=find_packages(),
+    packages=find_packages(exclude=["experiment_scripts"]),
     install_requires=[
         'tensorflow==2.14.0',
         'numpy==1.26.0',
