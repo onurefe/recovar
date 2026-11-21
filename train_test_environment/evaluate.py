@@ -30,10 +30,10 @@ def evaluate(run, fold, dataset, epoch=None, filters=(crop_offset_filter,)):
     """
     epoch = best_epoch(run, fold) if epoch is None else epoch
 
-    out = results_dir(run, fold, dataset.name)
-    if not ((out / f"scores{epoch}.csv").exists() and (out / "meta.csv").exists()):
+    if not has_scores(run, fold, dataset.name, epoch):
         test(run, fold, epoch, dataset)
 
+    out = results_dir(run, fold, dataset.name)
     scores = pd.read_csv(out / f"scores{epoch}.csv")["eq_probabilities"].to_numpy()
     meta = pd.read_csv(out / "meta.csv")
 
@@ -57,6 +57,11 @@ def test(run, fold, epoch, dataset):
 
     pd.DataFrame({"eq_probabilities": np.concatenate(scores)}).to_csv(out / f"scores{epoch}.csv")
     dataset.metadata(fold, "test").to_csv(out / "meta.csv")
+
+
+def has_scores(run, fold, dataset_name, epoch):
+    out = results_dir(run, fold, dataset_name)
+    return (out / f"scores{epoch}.csv").exists() and (out / "meta.csv").exists()
 
 
 def best_epoch(run, fold):

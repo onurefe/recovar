@@ -103,6 +103,11 @@ class RunConfig:
         if not 0 < self.keep_top_batches <= self.batch_multiplier:
             raise ValueError("keep_top_batches must be in (0, batch_multiplier].")
 
+    @classmethod
+    def from_dict(cls, d):
+        """The inverse of dataclasses.asdict."""
+        return cls(**{**d, "data": DataConfig(**d["data"]), "optimizer": OptimizerConfig(**d["optimizer"])})
+
     @property
     def procedure(self):
         if self.batch_multiplier == 1 and self.keep_top_batches == 1:

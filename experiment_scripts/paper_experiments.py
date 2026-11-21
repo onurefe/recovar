@@ -1,7 +1,7 @@
 """
 The paper's experiments: 5-fold training on STEAD and on INSTANCE, each tested on both.
 
-    python -m experiment_scripts.paper_experiments [all|train|evaluate]
+    python -m experiment_scripts.paper_experiments [all|train|evaluate] [--gpus 0,1,2,3]
 
 n_chunks and phase_ensured_crop_ratio are the values the README listed for reproducing the
 paper; everything else uses the defaults in train_test_environment/config.py. The paper

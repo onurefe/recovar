@@ -344,6 +344,14 @@ class Dataset:
         return pd.concat(chunks) if chunks else pd.DataFrame()
 
 
+class Datasets(dict):
+    """Datasets by (name, DataConfig), each loaded on first use: datasets[name, cfg]."""
+
+    def __missing__(self, key):
+        self[key] = Dataset(*key)
+        return self[key]
+
+
 class BatchSequence(Sequence):
     """Cached batches, in order: (x, y), or x alone when labels=False."""
 

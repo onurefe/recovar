@@ -2,7 +2,7 @@
 Experiments on the merged SILIVRI 2019 stations: standard training, and dynamic training
 on the top-scoring samples.
 
-    python -m experiment_scripts.silivri_experiments [all|train|evaluate]
+    python -m experiment_scripts.silivri_experiments [all|train|evaluate] [--gpus 0,1,2,3]
 """
 from train_test_environment import RunConfig, command_line
 

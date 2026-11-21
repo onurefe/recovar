@@ -131,9 +131,12 @@ Each experiment is a script in the **experiment_scripts** folder that lists its 
 python -m experiment_scripts.paper_experiments            # train, then evaluate
 python -m experiment_scripts.paper_experiments train
 python -m experiment_scripts.paper_experiments evaluate
+python -m experiment_scripts.paper_experiments --gpus 0,1,2,3   # 4 folds at a time, one per GPU
 ```
 
 For a new experiment, copy one of the experiment scripts and change its lists.
+
+With `--gpus`, every fold is trained and tested in a process of its own, restricted to one GPU through `CUDA_VISIBLE_DEVICES`, and the next fold starts on a GPU as soon as it is free. Missing preprocessed caches are built first, before any training starts. Each fold's output goes to `log.txt` next to its weights in `TRAINED_MODELS_DIR`; the terminal shows when each fold starts and finishes, and then the AUCs. Without `--gpus`, the folds run one after another in a single process.
 
 Each run's outputs are stored under a folder named after its settings (dataset, procedure, epochs and a hash of the full configuration), next to a `config.json` describing it. Already trained folds and existing test scores are skipped, so an experiment script can be rerun after adding runs. Evaluation uses the epoch with the lowest validation loss and writes the ROC AUC of every fold and test dataset to `RESULTS_DIR/<run name>/auc.csv`.
 
