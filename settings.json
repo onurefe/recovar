@@ -1,4 +1,13 @@
 {
+    "DATA_CONFIG": {
+        "PICK_ENSURED_CROP_RATIO": 1.0,
+        "PICK_ENSURING_MARGIN": 6.0,
+        "SUBSAMPLING_FACTOR": 1.0,
+        "N_CHUNKS": 5,
+        "N_FOLDS": 1,
+        "TRAIN_VAL_RATIO": 0.75,
+        "SINGLE_SPLIT_TEST_RATIO": 0.2
+    },
     "DATASET_DIRECTORIES": {
         "STEAD_WAVEFORMS_HDF5_PATH": "/home/boxx/Public/earthquake_model_evaluations/data/Stead/full/waveforms/test.hdf5",
         "STEAD_METADATA_CSV_PATH": "/home/boxx/Public/earthquake_model_evaluations/data/Stead/full/waveforms/test.csv",
@@ -118,5 +127,20 @@
             "UKOP_fixed",
             "YLV_fixed"
         ]
+    },
+    "PREPARE_RUTFORD": {
+        "NAME": "RUTFORD",
+        "OUTPUT_DIR": "/mnt/data_a/ege/RECOVAR_RUTFORD",
+        "START": "2018-11-20",
+        "END": "2019-02-17",
+        "MAX_EVENTS": 20000,
+        "STATIONS_PER_EVENT": 3,
+        "MAX_DISTANCE": 5.0,
+        "TRACE_LENGTH": 12,
+        "SAMPLING_RATE": 1000,
+        "NOISE_RATIO": 1.0,
+        "VP": 3.84,
+        "VS": 1.92,
+        "SEED": 0
     }
 }

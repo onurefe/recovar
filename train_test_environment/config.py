@@ -1,8 +1,9 @@
 """
 Everything that defines a training run, in one place.
 
-settings.json holds machine-specific paths (dataset files and output folders) and the
-settings of the data preparation scripts. Every training setting lives here, in code.
+settings.json holds machine-specific paths (dataset files and output folders), the defaults
+of the DataConfig fields marked FROM_SETTINGS, and the settings of the data preparation
+scripts. Every other training setting lives here, in code.
 """
 import functools
 import hashlib
@@ -11,7 +12,7 @@ import os
 from dataclasses import dataclass, field, fields, asdict
 from pathlib import Path
 
-from recovar import BATCH_SIZE, SAMPLING_FREQ
+from recovar import BATCH_SIZE
 
 # settings.json at the top of the repository, unless RECOVAR_SETTINGS points elsewhere.
 SETTINGS_PATH = Path(os.environ.get("RECOVAR_SETTINGS", Path(__file__).resolve().parent.parent / "settings.json"))
@@ -30,43 +31,59 @@ def _floats_as_floats(config):
             object.__setattr__(config, f.name, float(getattr(config, f.name)))
 
 
+# The default of a DataConfig field marked with this is in settings.json, under DATA_CONFIG
+# and the field's name in capitals. Passing a value to DataConfig overrides it as usual.
+FROM_SETTINGS = None
+
+
+def _default_from_settings(name):
+    key = name.upper()
+    defaults = settings().get("DATA_CONFIG", {})
+    if key not in defaults:
+        raise KeyError(f"{SETTINGS_PATH} has no DATA_CONFIG.{key}, the default of DataConfig.{name}.")
+    return defaults[key]
+
+
 @dataclass(frozen=True)
 class DataConfig:
-    """How waveforms are preprocessed, cached and assigned to folds."""
+    """
+    How waveforms are preprocessed, cached and assigned to folds.
+
+    Times are in seconds and frequencies in Hz. They are converted to samples with each
+    dataset's own sampling rate, which comes from the dataset. The model always sees as many
+    samples as its input holds (3000): 30 s of a 100 Hz dataset, 6 s of a 500 Hz one.
+    """
 
     # Preprocessing. Changing any of these produces a new preprocessed cache.
-    sampling_freq: int = SAMPLING_FREQ      # Hz
-    freqmin: float = 1.0                    # bandpass, Hz
-    freqmax: float = 20.0                   # bandpass, Hz
-    model_window: float = 30.0              # seconds of waveform the model sees
-    phase_ensured_crop_ratio: float = 1.0   # share of eq windows guaranteed to contain a pick
-    phase_ensuring_margin: float = 6.0      # seconds a pick must be away from the window edges
-    subsampling_factor: float = 1.0         # share of each chunk that is kept
-    n_chunks: int = 5                       # the dataset is split into chunks by source_id
+    freqmin: float = 1.0                               # bandpass, Hz
+    freqmax: float = 20.0                              # bandpass, Hz
+    pick_ensured_crop_ratio: float = FROM_SETTINGS     # share of eq windows guaranteed to contain a pick
+    pick_ensuring_margin: float = FROM_SETTINGS        # seconds a pick must be away from the window edges
+    subsampling_factor: float = FROM_SETTINGS          # share of each chunk that is kept
+    n_chunks: int = FROM_SETTINGS                      # the dataset is split into chunks by source_id
     batch_size: int = BATCH_SIZE
     seed: int = 0
 
     # Fold assignment of the chunks. Doesn't affect the cache.
-    n_folds: int = 5
-    train_val_ratio: float = 0.75           # share of non-test chunks used for training
-    single_split_test_ratio: float = 1.0    # share of chunks used for testing when n_folds == 1
+    n_folds: int = FROM_SETTINGS
+    train_val_ratio: float = FROM_SETTINGS             # share of non-test chunks used for training
+    single_split_test_ratio: float = FROM_SETTINGS     # share of chunks used for testing when n_folds == 1
 
     def __post_init__(self):
+        for f in fields(self):
+            if getattr(self, f.name) is FROM_SETTINGS:
+                object.__setattr__(self, f.name, _default_from_settings(f.name))
         _floats_as_floats(self)
+        if not 0 <= self.freqmin < self.freqmax:
+            raise ValueError(f"The bandpass needs 0 <= freqmin < freqmax; got {self.freqmin} and {self.freqmax}.")
 
     CACHE_FIELDS = (
-        "sampling_freq", "freqmin", "freqmax", "model_window", "phase_ensured_crop_ratio",
-        "phase_ensuring_margin", "subsampling_factor", "n_chunks", "batch_size", "seed",
+        "freqmin", "freqmax", "pick_ensured_crop_ratio", "pick_ensuring_margin",
+        "subsampling_factor", "n_chunks", "batch_size", "seed",
     )
 
     def cache_settings(self):
         return {name: getattr(self, name) for name in self.CACHE_FIELDS}
-
-    def cache_key(self):
-        return short_hash(self.cache_settings())
-
-    def samples(self, seconds):
-        return int(seconds * self.sampling_freq)
 
 
 @dataclass(frozen=True)

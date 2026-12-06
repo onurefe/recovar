@@ -6,6 +6,8 @@ import pandas as pd
 import os
 from scipy.signal import detrend
 
+from .sampling_rate import ATTRIBUTE as SAMPLING_RATE_ATTRIBUTE
+
 class ContinuousDataPreprocessor:
     """
     Preprocesses continuous MSEED data into HDF5 format compatible with KFold framework.
@@ -111,6 +113,12 @@ class ContinuousDataPreprocessor:
         current_time = start_time
         
         with h5py.File(self.output_hdf5_path, 'a') as h5f:
+            recorded = h5f.attrs.get(SAMPLING_RATE_ATTRIBUTE)
+            if recorded is not None and float(recorded) != float(self.sampling_rate):
+                raise ValueError(f"{self.output_hdf5_path} holds traces at {recorded} Hz, "
+                                 f"not {self.sampling_rate} Hz.")
+            h5f.attrs[SAMPLING_RATE_ATTRIBUTE] = float(self.sampling_rate)
+
             if 'data' not in h5f:
                 data_group = h5f.create_group('data')
             else:

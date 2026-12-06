@@ -2,10 +2,7 @@ from .representation_learning_models import RepresentationLearningMultipleAutoen
 
 from .classification import earthquake_score, cross_covariance
 
-from .config import (
-    BATCH_SIZE,
-    SAMPLING_FREQ
-)
+from .config import BATCH_SIZE
 
 from .utils import demean, l2_distance, l2_normalize
 
@@ -28,7 +25,6 @@ __all__ = [
 
     # Configuration Constants
     'BATCH_SIZE',
-    'SAMPLING_FREQ',
 
     # Version Information
     '__version__',

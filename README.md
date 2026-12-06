@@ -95,8 +95,8 @@
 ## Repository layout
    - **recovar/**: the model and the earthquake score.
    - **train_test_environment/**: datasets, folds and preprocessing, training, evaluation, and the runner used by the experiment scripts.
-   - **data_preparation/**: building STEAD-format datasets from continuous data and merging datasets, with the scripts that run them on the stations set in settings.json (**prepare_stations.py**, **merge_stations.py**).
-   - **experiment_scripts/**: the experiment scripts (**paper_experiments.py**, **silivri_experiments.py**) and the quick start notebooks (**model_train.ipynb**, **model_test.ipynb**).
+   - **data_preparation/**: building STEAD-format datasets from continuous data or from an event catalog, and merging datasets, with the scripts that run them with the settings in settings.json (**prepare_stations.py**, **merge_stations.py**, **prepare_rutford.py**).
+   - **experiment_scripts/**: the experiment scripts (**paper_experiments.py**, **silivri_experiments.py**, **rutford_experiments.py**) and the quick start notebooks (**model_train.ipynb**, **model_test.ipynb**).
    - **models/**, **data/**: the pretrained model and a small numpy dataset used by the notebooks.
    - **settings.json**: paths on your machine, and the settings of the data preparation scripts.
 
@@ -105,13 +105,21 @@
 In order to reproduce the results given in the paper, first you need to download stead and instance datasets. Visit [STEAD](https://github.com/smousavi05/STEAD) and [INSTANCE](http://repo.pi.ingv.it/instance) for downloading instructions.
 
 ### Adjusting paths
-After downloading the datasets, set the paths in **settings.json** at the top of the repository. Besides paths on your machine, it holds the settings of the data preparation scripts (see [Experimenting with Custom Data](#experimenting-with-custom-data)); every training setting is in **train_test_environment/config.py**.
+After downloading the datasets, set the paths in **settings.json** at the top of the repository. Besides paths on your machine, it holds the default data settings (DATA_CONFIG) and the settings of the data preparation scripts (see [Experimenting with Custom Data](#experimenting-with-custom-data)); every other training setting is in **train_test_environment/config.py**.
 
+   - **DATA_CONFIG**: defaults of the `DataConfig` fields with the same names in lowercase.
+      - **PICK_ENSURED_CROP_RATIO**: share of earthquake windows guaranteed to contain the P pick.
+      - **PICK_ENSURING_MARGIN**: seconds the pick must be away from the window edges in those windows, and in the earthquake traces kept for evaluation.
+      - **SUBSAMPLING_FACTOR**: share of each chunk that is kept.
+      - **N_CHUNKS**: number of chunks the dataset is split into, by source_id.
+      - **N_FOLDS**: number of folds. With 1, there is a single split, fold 0.
+      - **TRAIN_VAL_RATIO**: share of the non-test chunks used for training; the rest are for validation.
+      - **SINGLE_SPLIT_TEST_RATIO**: share of chunks used for testing when N_FOLDS is 1.
    - **DATASET_DIRECTORIES**
       - **STEAD_WAVEFORMS_HDF5_PATH**, **STEAD_METADATA_CSV_PATH**: STEAD waveforms (HDF5) and metadata (CSV).
       - **INSTANCE_EQ_WAVEFORMS_HDF5_PATH**, **INSTANCE_EQ_METADATA_CSV_PATH**: INSTANCE earthquake waveforms and metadata.
       - **INSTANCE_NOISE_WAVEFORMS_HDF5_PATH**, **INSTANCE_NOISE_METADATA_CSV_PATH**: INSTANCE noise waveforms and metadata.
-   - **CUSTOM_DATASETS**: Additional datasets in STEAD format, each with a `metadata` CSV and a `waveforms` HDF5 path. Use the entry's name as the dataset name in a run.
+   - **CUSTOM_DATASETS**: Additional datasets in STEAD format, each with a `metadata` CSV and a `waveforms` HDF5 path. Use the entry's name as the dataset name in a run. The HDF5 file must record its sampling rate in Hz as its `sampling_rate` attribute; datasets made by **data_preparation** do. For a dataset made before, record it once with `python -c "from data_preparation import set_sampling_rate; set_sampling_rate('<waveforms path>', 100)"`.
    - **PREPROCESSED_DATASET_DIRECTORY**: Where preprocessed caches are stored.
    - **TRAINED_MODELS_DIR**: Where trained weights and loss histories are stored.
    - **RESULTS_DIR**: Where test scores and AUCs are stored.
@@ -119,10 +127,12 @@ After downloading the datasets, set the paths in **settings.json** at the top of
 ### Settings
 **train_test_environment/config.py** defines a run:
    - **RunConfig**: the training dataset, the number of epochs, and the sample selection (`batch_multiplier` and `keep_top_batches`; 1 and 1 is standard training on every sample).
-   - **DataConfig**: preprocessing (sampling rate, bandpass, model window, crop settings, subsampling, chunks, batch size, seed) and fold assignment (number of folds, train/validation ratio).
+   - **DataConfig**: preprocessing (bandpass, crop settings, subsampling, chunks, batch size, seed) and fold assignment (number of folds, train/validation ratio). The crop, subsampling, chunk and fold settings take their defaults from DATA_CONFIG in settings.json.
    - **OptimizerConfig**: Adam parameters.
 
-The defaults follow the settings used in the most recent experiments (5 chunks, every earthquake window guaranteed to contain a pick). The paper's experiments used `DataConfig(n_chunks=20, phase_ensured_crop_ratio=0.666666)`, as in **experiment_scripts/paper_experiments.py**.
+Times and frequencies are given in seconds and Hz. Each dataset is used at its own sampling rate: 100 Hz for STEAD and INSTANCE, and the recorded rate for custom datasets. The traces' length is read from the files. The model always sees 3000 samples, so its window is 30 s of a 100 Hz dataset and 6 s of a 500 Hz one. A run checks that its settings fit the dataset: `freqmax` must be at most half the sampling rate (half means no low-pass), and `pick_ensuring_margin` under half the model window. Resampling happens only in **data_preparation**, when a dataset is made.
+
+An experiment script can override any default, e.g. `DataConfig(n_folds=5)`. Every setting, including those from settings.json, is part of the run's name and its `config.json`. The defaults in settings.json give a single split of 5 chunks with every earthquake window guaranteed to contain a pick. **experiment_scripts/paper_experiments.py** gives all of the paper's data settings itself (5 folds of 20 chunks, `pick_ensured_crop_ratio=0.666666`), so settings.json doesn't change them.
 
 ### Training and testing
 Each experiment is a script in the **experiment_scripts** folder that lists its runs, folds and test datasets. **paper_experiments.py** trains 5 folds on STEAD and on INSTANCE and tests each on both datasets. Run the scripts as modules from the top of the repository:
@@ -153,8 +163,18 @@ python -m data_preparation.prepare_stations   # one dataset per station, setting
 python -m data_preparation.merge_stations     # one merged dataset, settings under MERGE_STATIONS
 ```
 
-   - **PREPARE_STATIONS**: the phase pick catalog (`CATALOG_CSV`), the folder with one subfolder of MSEED files per station (`WAVEFORMS_DIR`), where to write the datasets (`OUTPUT_DIR`; the script stops if a station's dataset is already there), which stations (`STATIONS`), and the window length in seconds, sampling rate and bandpass corners (`WINDOW_LENGTH`, `SAMPLING_RATE`, `FREQMIN`, `FREQMAX`).
+   - **PREPARE_STATIONS**: the phase pick catalog (`CATALOG_CSV`), the folder with one subfolder of MSEED files per station (`WAVEFORMS_DIR`), where to write the datasets (`OUTPUT_DIR`; the script stops if a station's dataset is already there), which stations (`STATIONS`), and the window length in seconds, sampling rate and bandpass corners (`WINDOW_LENGTH`, `SAMPLING_RATE`, `FREQMIN`, `FREQMAX`). The datasets are resampled to `SAMPLING_RATE` and filtered to this band when they are made, so a run's `DataConfig` band can only narrow it.
    - **MERGE_STATIONS**: the CUSTOM_DATASETS entries to merge (`DATASETS`), the merged dataset's name (`NAME`) and where to write it (`OUTPUT_DIR`). The merged dataset is registered under CUSTOM_DATASETS.
+
+For a catalog of hypocentres without picks, `EventCatalogPreprocessor` builds the dataset with waveforms requested from an FDSN service: each event at its nearest operating stations, with P and S predicted from constant velocities, and noise windows at the same stations in which no catalogued event has a predicted arrival. Events missing from the catalog can still be in the noise windows. The traces are resampled with an anti-aliasing filter and stored unfiltered. An interrupted build continues where it stopped when run again.
+
+**prepare_rutford.py** uses it for the icequakes of the Rutford Ice Stream, Antarctica: the BAS catalog of 227,029 events (UK Polar Data Centre, [doi:10.5285/54757cbe-0b13-4385-8b31-4dfaa1dab55e](https://doi.org/10.5285/54757cbe-0b13-4385-8b31-4dfaa1dab55e)) and the 1000 Hz geophones of network 9B from EarthScope. It downloads the catalog on its first run and registers the dataset under CUSTOM_DATASETS. **experiment_scripts/rutford_experiments.py** trains on it.
+
+```bash
+python -m data_preparation.prepare_rutford    # settings under PREPARE_RUTFORD
+```
+
+   - **PREPARE_RUTFORD**: the dataset's name (`NAME`) and folder (`OUTPUT_DIR`); the events, from `START` to `END` (dates, end excluded), at most `MAX_EVENTS` of them drawn at random (`null` for all); how many of the nearest stations within `MAX_DISTANCE` km (hypocentral) to use per event (`STATIONS_PER_EVENT`); the trace length in seconds and sampling rate (`TRACE_LENGTH`, `SAMPLING_RATE`); noise traces per earthquake trace (`NOISE_RATIO`); the P and S velocities in km/s (`VP`, `VS`), and the random seed (`SEED`). The predicted arrivals are about 25 ms earlier than the observed ones, since the velocities ignore the firn layer.
 
 For other types of data, it's possible to feed numpy arrays directly for training. **experiment_scripts/model_train.ipynb** provides example for this case. You can also test your data as well. Please 
 check **experiment_scripts/model_test.ipynb**. For training and testing, pretrained models are stored in **models** folder. Besides, **data** involves small dataset

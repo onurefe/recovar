@@ -32,8 +32,6 @@ def train(run, fold, dataset):
 
     model = RepresentationLearningMultipleAutoencoder()
     model(train_seq[0][0])  # builds the weights
-    if model.N_TIMESTEPS != run.data.samples(run.data.model_window):
-        raise ValueError("DataConfig.model_window doesn't match the model's input length.")
 
     optimizer = tf.keras.optimizers.Adam(**asdict(run.optimizer))
     train_step = make_train_step(model, optimizer)

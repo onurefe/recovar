@@ -3,12 +3,24 @@ import pandas as pd
 import numpy as np
 from pathlib import Path
 
+from .sampling_rate import get_sampling_rate, set_sampling_rate
+
 def merge_datasets(dataset_configs, output_name, output_dir):
     """
     Merges STEAD-format datasets into one. dataset_configs is a list of dicts with keys
     name, metadata_path and waveforms_path. Trace names get a "_from_<name>" suffix so
-    they stay unique. Returns the paths of the merged metadata CSV and waveforms HDF5.
+    they stay unique. All datasets must record the same sampling rate, which the merged
+    dataset records too. Returns the paths of the merged metadata CSV and waveforms HDF5.
     """
+    rates = {config['name']: get_sampling_rate(config['waveforms_path']) for config in dataset_configs}
+    unrecorded = [name for name, rate in rates.items() if rate is None]
+    if unrecorded:
+        raise ValueError(f"These datasets don't record their sampling rate; record it with "
+                         f"data_preparation.set_sampling_rate first: {', '.join(unrecorded)}")
+    if len(set(rates.values())) > 1:
+        raise ValueError(f"The datasets have different sampling rates: {rates}")
+    sampling_rate = rates[dataset_configs[0]['name']]
+
     output_dir = Path(output_dir)
     output_dir.mkdir(exist_ok=True)
     output_metadata_path = output_dir / f"{output_name}_metadata.csv"
@@ -51,8 +63,9 @@ def merge_datasets(dataset_configs, output_name, output_dir):
                         data=data, 
                         dtype=np.float32,
                         compression='gzip',  
-                        compression_opts=1   
+                        compression_opts=1
                     )
+    set_sampling_rate(output_waveforms_path, sampling_rate)
     print(f"  Metadata: {output_metadata_path}")
     print(f"  Waveforms: {output_waveforms_path}")
     print(f"  Total samples: {len(merged_metadata)}")
