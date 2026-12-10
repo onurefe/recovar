@@ -169,3 +169,8 @@ cython_debug/
 
 # Generated outputs (figures, evaluation results)
 *.png
+
+# aic_coupling: local data, trained weights and results stay out of git
+aic_coupling/data/
+aic_coupling/models/
+aic_coupling/results/

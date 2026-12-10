@@ -1,4 +1,7 @@
-from .representation_learning_models import RepresentationLearningMultipleAutoencoder
+from .representation_learning_models import (RepresentationLearningMultipleAutoencoder,
+                                              RepresentationLearningMultipleAutoencoder60s,
+                                              RepresentationLearningMultipleAutoencoder60sFiveStage,
+                                              transfer_weights)
 
 from .classification import earthquake_score, cross_covariance
 
@@ -19,6 +22,9 @@ from .layers import (
 __all__ = [
     # Representation Learning Model
     'RepresentationLearningMultipleAutoencoder',
+    'RepresentationLearningMultipleAutoencoder60s',
+    'RepresentationLearningMultipleAutoencoder60sFiveStage',
+    'transfer_weights',
 
     # Classification
     'earthquake_score',

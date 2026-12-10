@@ -14,6 +14,9 @@ from recovar.layers import (Downsample,
 class AutoencoderBlock(keras.Model):
     N_TIMESTEPS = 3000
     N_CHANNELS = 3
+    # Samples added on each side after the second downsampling, so that the three further
+    # halvings divide evenly (750 -> 752); the decoder crops them again.
+    MIDDLE_PAD = 1
 
     def __init__(self, name="autoencoder_block", *args, **kwargs):
         super(AutoencoderBlock, self).__init__(name=name, **kwargs)
@@ -29,7 +32,7 @@ class AutoencoderBlock(keras.Model):
 
         self.down1 = Downsample(8, 15, name="down_1")  # 3000 -> 1500
         self.down2 = Downsample(16, 13, name="down_2")  # 1500 -> 750
-        self.pad1 = Padding([1, 1])  # 750 -> 752
+        self.pad1 = Padding([self.MIDDLE_PAD, self.MIDDLE_PAD])  # 750 -> 752
         self.down3 = Downsample(32, 11, name="down_3")  # 752 -> 376
         self.down4 = Downsample(64, 9, name="down_4")  # 376 -> 188
         self.down5 = Downsample(64, 7, name="down_5")  # 188 -> 94
@@ -43,7 +46,7 @@ class AutoencoderBlock(keras.Model):
         self.up1 = Upsample(32, 7, name="up_1")  # 94 -> 188
         self.up2 = Upsample(16, 9, name="up_2")  # 188 -> 376
         self.up3 = Upsample(8, 11, name="up_3")  # 376 -> 752
-        self.crop1 = tf.keras.layers.Cropping1D(cropping=(1, 1))  # 752 -> 750
+        self.crop1 = tf.keras.layers.Cropping1D(cropping=(self.MIDDLE_PAD, self.MIDDLE_PAD))  # 752 -> 750
         self.up4 = Upsample(4, 13, name="up_4")  # 750 -> 1500
         self.up5 = UpsampleNoactivation(3, 15, name="up_5")
 
@@ -86,9 +89,68 @@ class AutoencoderBlock(keras.Model):
 
 
 @tf.keras.utils.register_keras_serializable()
+class AutoencoderBlock60s(AutoencoderBlock):
+    """
+    AutoencoderBlock for 60 s windows at 100 Hz (6000 samples), with one more encoding and
+    one more decoding stage than the 30 s block:
+
+        encoder  6000 -> down_0 -> 3000 -> (the 30 s encoder) -> 94
+        decoder  94 -> (up_1 ... up_4) -> 1500 -> up_4b -> 3000 -> up_5 -> 6000
+
+    The latent sequence has 94 timesteps, as in the 30 s block, each ~0.64 s long. down_1
+    now takes 8 channels instead of 3; every other layer has the 30 s block's name and
+    shape, so transfer_weights can start a 60 s model from 30 s weights.
+    """
+    N_TIMESTEPS = 6000
+
+    def __init__(self, name="autoencoder_block_60s", *args, **kwargs):
+        super(AutoencoderBlock60s, self).__init__(name=name, **kwargs)
+
+    def build(self, input_shape=None):
+        super(AutoencoderBlock60s, self).build(input_shape)
+        self.down0 = Downsample(8, 15, name="down_0")  # 6000 -> 3000
+        self.up4b = Upsample(4, 15, name="up_4b")  # 1500 -> 3000
+
+    def _encoder(self, x, training):
+        x = self.down0(x, training=training)
+        return super(AutoencoderBlock60s, self)._encoder(x, training)
+
+    def _decoder(self, x, training):
+        x = self.up1(x, training=training)
+        x = self.up2(x, training=training)
+        x = self.up3(x, training=training)
+        x = self.crop1(x)
+        x = self.up4(x, training=training)
+        x = self.up4b(x, training=training)
+        x = self.up5(x, training=training)
+
+        return x
+
+
+@tf.keras.utils.register_keras_serializable()
+class AutoencoderBlock60sFiveStage(AutoencoderBlock):
+    """
+    AutoencoderBlock for 60 s windows at 100 Hz (6000 samples) with the 30 s block's five
+    encoding stages, so the time axis is compressed as much as in the 30 s block:
+
+        encoder  6000 -> 3000 -> 1500 -> (pad) 1504 -> 752 -> 376 -> 188
+        decoder  188 -> 376 -> 752 -> 1504 -> (crop) 1500 -> 3000 -> 6000
+
+    188 latent timesteps, each ~0.32 s long as in the 30 s block. The layers are the 30 s
+    block's; only the middle padding differs.
+    """
+    N_TIMESTEPS = 6000
+    MIDDLE_PAD = 2  # 1500 -> 1504
+
+    def __init__(self, name="autoencoder_block_60s_five_stage", *args, **kwargs):
+        super(AutoencoderBlock60sFiveStage, self).__init__(name=name, **kwargs)
+
+
+@tf.keras.utils.register_keras_serializable()
 class RepresentationLearningMultipleAutoencoder(keras.Model):
     N_TIMESTEPS = 3000
     N_CHANNELS = 3
+    BLOCK = AutoencoderBlock
 
     def __init__(
         self,
@@ -115,11 +177,11 @@ class RepresentationLearningMultipleAutoencoder(keras.Model):
         self.add_noise = AddNoise(stddev=self.input_noise_std)
         self.normalize2 = NormalizeStd(name="normalize_2")
 
-        self.autoencoder1 = AutoencoderBlock("autoencoder_block1")
-        self.autoencoder2 = AutoencoderBlock("autoencoder_block2")
-        self.autoencoder3 = AutoencoderBlock("autoencoder_block3")
-        self.autoencoder4 = AutoencoderBlock("autoencoder_block4")
-        self.autoencoder5 = AutoencoderBlock("autoencoder_block5")
+        self.autoencoder1 = self.BLOCK("autoencoder_block1")
+        self.autoencoder2 = self.BLOCK("autoencoder_block2")
+        self.autoencoder3 = self.BLOCK("autoencoder_block3")
+        self.autoencoder4 = self.BLOCK("autoencoder_block4")
+        self.autoencoder5 = self.BLOCK("autoencoder_block5")
 
         self.linear1 = tf.Variable(
             initial_value=tf.keras.initializers.GlorotNormal()(shape=(64, 64)),
@@ -250,3 +312,58 @@ class RepresentationLearningMultipleAutoencoder(keras.Model):
         distance = tf.sqrt(tf.reduce_mean(tf.square(x - y), axis=[1, 2]))
 
         return distance
+
+
+
+@tf.keras.utils.register_keras_serializable()
+class RepresentationLearningMultipleAutoencoder60s(RepresentationLearningMultipleAutoencoder):
+    """
+    The ensemble on 60 s windows at 100 Hz (6000 samples), with AutoencoderBlock60s members:
+    94 latent timesteps of ~0.64 s each. Start it from a trained 30 s ensemble with
+    transfer_weights.
+    """
+    N_TIMESTEPS = 6000
+    BLOCK = AutoencoderBlock60s
+
+    def __init__(self, name="representation_learning_autoencoder_ensemble_60s", *args, **kwargs):
+        super(RepresentationLearningMultipleAutoencoder60s, self).__init__(name=name, **kwargs)
+
+
+@tf.keras.utils.register_keras_serializable()
+class RepresentationLearningMultipleAutoencoder60sFiveStage(RepresentationLearningMultipleAutoencoder):
+    """
+    The ensemble on 60 s windows at 100 Hz (6000 samples), with AutoencoderBlock60sFiveStage
+    members: 188 latent timesteps of ~0.32 s each.
+    """
+    N_TIMESTEPS = 6000
+    BLOCK = AutoencoderBlock60sFiveStage
+
+    def __init__(self, name="representation_learning_autoencoder_ensemble_60s_five_stage", *args, **kwargs):
+        super(RepresentationLearningMultipleAutoencoder60sFiveStage, self).__init__(name=name, **kwargs)
+
+
+BLOCK_LAYERS = ["down1", "down2", "down3", "down4", "down5", "resid1", "resid2", "resid3", "resid4",
+                "resid5", "up1", "up2", "up3", "up4", "up5"]
+
+
+def transfer_weights(source, target):
+    """
+    Copies the weights of a built ensemble `source` (e.g. a trained 30 s one) into a built
+    ensemble `target` (e.g. a 60 s one), layer by layer, wherever the layer exists in both and
+    its weights have the same shapes: the autoencoder layers, the linear maps and the batch
+    normalizations. Returns the names of the copied and of the skipped layers.
+    """
+    copied, skipped = [], []
+    for i in range(1, 6):
+        src, dst = getattr(source, f"autoencoder{i}"), getattr(target, f"autoencoder{i}")
+        for name in BLOCK_LAYERS:
+            sw, dw = getattr(src, name).get_weights(), getattr(dst, name).get_weights()
+            if len(sw) == len(dw) and all(a.shape == b.shape for a, b in zip(sw, dw)):
+                getattr(dst, name).set_weights(sw)
+                copied.append(f"autoencoder{i}.{name}")
+            else:
+                skipped.append(f"autoencoder{i}.{name}")
+        getattr(target, f"linear{i}").assign(getattr(source, f"linear{i}"))
+        getattr(target, f"bn{i}").set_weights(getattr(source, f"bn{i}").get_weights())
+        copied += [f"linear{i}", f"bn{i}"]
+    return copied, skipped
