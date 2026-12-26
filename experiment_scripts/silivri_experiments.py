@@ -4,7 +4,7 @@ on the top-scoring samples.
 
     python -m experiment_scripts.silivri_experiments [all|train|evaluate] [--gpus 0,1,2,3]
 """
-from train_test_environment import RunConfig, command_line
+from train_test_environment.detector import RunConfig, command_line
 
 RUNS = [
     RunConfig(dataset="MERGED_fixed", epochs=20),

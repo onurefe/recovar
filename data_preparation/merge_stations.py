@@ -6,7 +6,7 @@ dataset, and registers it under CUSTOM_DATASETS.
 """
 import json
 
-from train_test_environment import SETTINGS_PATH
+from .settings import SETTINGS_PATH
 from .merge_datasets import merge_datasets
 
 

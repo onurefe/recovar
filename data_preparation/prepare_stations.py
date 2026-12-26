@@ -7,7 +7,7 @@ are under PREPARE_STATIONS in settings.json.
 """
 import os
 
-from train_test_environment.config import settings
+from .settings import settings
 from .continuous_data_processor import ContinuousDataPreprocessor
 
 

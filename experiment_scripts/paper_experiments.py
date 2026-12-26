@@ -8,7 +8,7 @@ paper, and the other data settings are the ones the code used then. They are all
 so that the defaults in settings.json don't change them. The paper compared three
 representation learning models; only the autoencoder ensemble remains.
 """
-from train_test_environment import RunConfig, DataConfig, command_line
+from train_test_environment.detector import RunConfig, DataConfig, command_line
 
 PAPER_DATA = DataConfig(
     n_chunks=20, n_folds=5, train_val_ratio=0.75,

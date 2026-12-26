@@ -23,6 +23,7 @@
     - [Direct installation (Without GPU)](#direct-installation-without-gpu)
     - [Direct installation (With GPU)](#direct-installation-with-gpu)
   - [Repository layout](#repository-layout)
+  - [The detector](#the-detector)
   - [Reproducing the Results](#reproducing-the-results)
    - [Training and testing](#training-and-testing)
   - [Experimenting with Custom Data](#experimenting-with-custom-data)
@@ -93,19 +94,34 @@
    ```
 
 ## Repository layout
-   - **recovar/**: the model and the earthquake score.
-   - **train_test_environment/**: datasets, folds and preprocessing, training, evaluation, and the runner used by the experiment scripts.
-   - **data_preparation/**: building STEAD-format datasets from continuous data or from an event catalog, and merging datasets, with the scripts that run them with the settings in settings.json (**prepare_stations.py**, **merge_stations.py**, **prepare_rutford.py**).
-   - **experiment_scripts/**: the experiment scripts (**paper_experiments.py**, **silivri_experiments.py**, **rutford_experiments.py**) and the quick start notebooks (**model_train.ipynb**, **model_test.ipynb**).
-   - **models/**, **data/**: the pretrained model and a small numpy dataset used by the notebooks.
+   - **data_preparation/**: everything that makes data, for the detector and the picker alike: STEAD-format datasets from continuous data or from an event catalog, merging datasets, with the scripts that run them with the settings in settings.json (**prepare_stations.py**, **merge_stations.py**, **prepare_rutford.py**), and one folder per data set of the experiments (**ingv/**, **obs/**, **rutford/**, **balikesir/**).
+   - **recovar_detector/**: the detector, one model (`RecovarDetector`).
+   - **recovar_picker/**: the picker, in progress: a causal student network, and the classical onset pickers it is compared with.
+   - **train_test_environment/**: **detector/** has datasets, folds and preprocessing, training, evaluation, and the runner used by the experiment scripts; **picker/** has the student's training data, targets and training.
+   - **experiment_scripts/**: the experiment scripts (**paper_experiments.py**, **silivri_experiments.py**, **rutford_experiments.py**), the quick start notebooks (**model_train.ipynb**, **model_test.ipynb**), and one folder of experiments per data set.
+   - **auxiliary/**: everything else, such as notes, logs and integrations.
+   - **models/**, **data/**: the pretrained detector and a small numpy dataset used by the notebooks. Data, weights and results (**results/**) made on your machine also go there and stay out of git.
    - **settings.json**: paths on your machine, and the settings of the data preparation scripts.
+
+## The detector
+Five autoencoders with the same architecture and different random weights learn to reconstruct unlabeled windows. Each has a convolutional alignment head that maps its latent sequence into a space all members share, trained to make the members agree. The score of a window is how well they agree on it. With `alignment_kernel=1`, the default, the head is a pointwise convolution: the same linear map at every latent step.
+
+```python
+from recovar_detector import RecovarDetector
+
+detector = RecovarDetector()
+detector.load_weights("models/representation_cross_covariances.h5")
+scores = detector.score(windows)    # (n, 3000, 3) -> (n,), between 0 and 1
+```
+
+Weights saved by earlier versions (`RepresentationLearningMultipleAutoencoder`) load as they are.
 
 ## Reproducing the Results
 ### Downloading dataset
 In order to reproduce the results given in the paper, first you need to download stead and instance datasets. Visit [STEAD](https://github.com/smousavi05/STEAD) and [INSTANCE](http://repo.pi.ingv.it/instance) for downloading instructions.
 
 ### Adjusting paths
-After downloading the datasets, set the paths in **settings.json** at the top of the repository. Besides paths on your machine, it holds the default data settings (DATA_CONFIG) and the settings of the data preparation scripts (see [Experimenting with Custom Data](#experimenting-with-custom-data)); every other training setting is in **train_test_environment/config.py**.
+After downloading the datasets, set the paths in **settings.json** at the top of the repository. Besides paths on your machine, it holds the default data settings (DATA_CONFIG) and the settings of the data preparation scripts (see [Experimenting with Custom Data](#experimenting-with-custom-data)); every other training setting is in **train_test_environment/detector/config.py**.
 
    - **DATA_CONFIG**: defaults of the `DataConfig` fields with the same names in lowercase.
       - **PICK_ENSURED_CROP_RATIO**: share of earthquake windows guaranteed to contain the P pick.
@@ -125,7 +141,7 @@ After downloading the datasets, set the paths in **settings.json** at the top of
    - **RESULTS_DIR**: Where test scores and AUCs are stored.
 
 ### Settings
-**train_test_environment/config.py** defines a run:
+**train_test_environment/detector/config.py** defines a run:
    - **RunConfig**: the training dataset, the number of epochs, and the sample selection (`batch_multiplier` and `keep_top_batches`; 1 and 1 is standard training on every sample).
    - **DataConfig**: preprocessing (bandpass, crop settings, subsampling, chunks, batch size, seed) and fold assignment (number of folds, train/validation ratio). The crop, subsampling, chunk and fold settings take their defaults from DATA_CONFIG in settings.json.
    - **OptimizerConfig**: Adam parameters.
@@ -153,7 +169,7 @@ Each run's outputs are stored under a folder named after its settings (dataset, 
 The first run on a dataset builds its preprocessed cache, which may take a couple of hours but speeds up training significantly. The cache is named after its preprocessing settings, so changing them builds a new one. On NVIDIA RTX3090 Ti, the full training procedure used in the paper (5-Fold, three models, whole of two datasets and for 20 epochs) took approximately a day.
 
 ## Experimenting with Custom Data.
-If your dataset is compatible with the structure of either INSTANCE or STEAD datasets, you can use all machinery under the folder **train_test_environment**. Or, a different option could be converting your data
+If your dataset is compatible with the structure of either INSTANCE or STEAD datasets, you can use all machinery under the folder **train_test_environment/detector**. Or, a different option could be converting your data
 into STEAD dataset format by using [QuakeLabeler](https://maihao14.github.io/QuakeLabeler/) or [SeisBench](https://github.com/seisbench/seisbench).
 
 The **data_preparation** folder builds STEAD-format datasets from continuous MSEED data and a phase pick catalog (`ContinuousDataPreprocessor`), and merges several such datasets into one (`merge_datasets`). Its scripts run them with the settings in settings.json, which hold the SILIVRI 2019 settings:

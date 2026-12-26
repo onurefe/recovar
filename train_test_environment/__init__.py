@@ -1,10 +1,6 @@
 """
-Training and evaluation of RECOVAR on k-fold splits of seismic datasets.
+Training and testing.
 
-An experiment script lists RunConfigs and passes them to run() or command_line().
+  detector/  RECOVAR on k-fold splits of seismic datasets: datasets, folds, caches, training, evaluation, runner
+  picker/    the causal student: training data, targets, training
 """
-from .config import RunConfig, DataConfig, OptimizerConfig, SETTINGS_PATH
-from .data import Dataset
-from .train import train
-from .evaluate import evaluate, crop_offset_filter
-from .run import run, command_line

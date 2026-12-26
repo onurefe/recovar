@@ -20,7 +20,7 @@ from pathlib import Path
 import pandas as pd
 from obspy import UTCDateTime
 
-from train_test_environment import SETTINGS_PATH
+from .settings import SETTINGS_PATH
 from .event_catalog_processor import EventCatalogPreprocessor
 
 RAMADDA = "https://ramadda.data.bas.ac.uk/repository/entry/get/{name}?entryid=synth:b809a040-8305-4bc5-baff-76aa2b823734:{path}"

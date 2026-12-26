@@ -170,7 +170,13 @@ cython_debug/
 # Generated outputs (figures, evaluation results)
 *.png
 
-# aic_coupling: local data, trained weights and results stay out of git
-aic_coupling/data/
-aic_coupling/models/
-aic_coupling/results/
+# Local data, trained weights and results; only the notebooks' small data set and the pretrained model are in git
+/data/*
+!/data/*_1280sample.npy
+/models/*
+!/models/representation_cross_covariances.h5
+/results/
+
+# Conversations, transferred files and logs stay local; only integrations are shared
+/auxiliary/*
+!/auxiliary/seiscomp_integration/

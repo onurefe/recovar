@@ -1,6 +1,6 @@
 """
 Datasets made here record their sampling rate, in Hz, in the "sampling_rate" attribute of
-their HDF5 file; train_test_environment reads it from there. Resampling happens only here,
+their HDF5 file; train_test_environment.detector reads it from there. Resampling happens only here,
 when a dataset is made.
 """
 import h5py
